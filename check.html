@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soi gói IPA — Oreo Tool</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">🔍</div>
+    <div class="bt">
+      <h1>Soi gói <span class="ver">IPA</span></h1>
+      <p class="sub">xem class license + gói có bị bảo vệ không · chạy trên máy bạn</p>
+    </div>
+  </div>
+  <a class="credit" href="./index.html">← về trang patch</a>
+</header>
+<main>
+  <section class="card">
+    <div class="drop" id="drop">
+      <div class="drop-ico">📦</div>
+      <div class="drop-txt"><b>Thả file .ipa vào đây</b><span>máy soi rồi báo: class nào giữ license, gói có bị mã hoá không</span></div>
+      <input type="file" id="file" accept=".ipa" hidden>
+    </div>
+    <pre id="log" class="log"></pre>
+  </section>
+</main>
+<script src="zcore.js?v=16"></script>
+<script src="probe.js"></script>
+</body>
+</html>
