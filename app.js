@@ -1,4 +1,4 @@
-/* iOSPatch v22 — Điều phối giao diện, kiểm tra lỗi văng & đóng gói IPA */
+/* iOSPatch v22 — Điều phối giao diện, sửa entitlements, tài nguyên & đóng gói IPA */
 (function () {
   'use strict';
 
@@ -103,7 +103,7 @@
     $('#logSteps').innerHTML = STEPS.map((s, i) => {
       const st = s.state || 'todo';
       const labelSt = st === 'done' ? 'Xong' : st === 'active' ? 'Đang chạy' : st === 'fail' ? 'Lỗi' : 'Chờ';
-      return '<div class="step ' + st + '" data-i="' + i + '"><span>' + esc(s.label) + '</span><span>' + labelSt + '</span></div>';
+      return '<div class="step ' + st + '" data-i="' + i + '"><span class="ico">•</span><span>' + esc(s.label) + '</span><span>' + labelSt + '</span></div>';
     }).join('');
     const done = STEPS.filter((s) => s.state === 'done').length;
     $('#stepCount').textContent = done + '/' + STEPS.length;
@@ -157,42 +157,6 @@
     box.hidden = false;
   }
 
-  /* ---------------- KIỂM TRA LỖI VĂNG IPA ---------------- */
-  async function runCrashCheck(file) {
-    const box = $('#crashResult');
-    if (!box) return;
-    if (!file) {
-      box.className = 'audit-box warn';
-      box.innerHTML = '<div class="audit-head">CHƯA CÓ FILE IPA</div><div class="audit-sub">Chọn hoặc thả file .ipa vào ô phía trên trước.</div>';
-      box.hidden = false;
-      return;
-    }
-    box.className = 'audit-box';
-    box.innerHTML = '<div class="audit-head">ĐANG KIỂM TRA...</div><div class="audit-sub">' + esc(file.name) + ' (' + fmt(file.size) + ')</div>';
-    box.hidden = false;
-
-    try {
-      const reader = ZP.makeReader(
-        async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer()),
-        file.size,
-        async (a, b) => file.slice(a, b)
-      );
-      const entries = await ZP.zipList(reader);
-      const rep = await ZP.auditCrashRisk(reader, entries);
-      box.className = 'audit-box ' + rep.level;
-      box.innerHTML =
-        '<div class="audit-head">' + esc(rep.headline) + '</div>' +
-        '<div class="audit-sub">' + esc(rep.summary) + '</div>' +
-        '<ul class="audit-list">' +
-        rep.checks.map((c) => '<li class="' + (c.k || 'dim') + '">' + esc(c.m) + '</li>').join('') +
-        '</ul>';
-    } catch (err) {
-      box.className = 'audit-box err';
-      box.innerHTML = '<div class="audit-head">LỖI ĐỌC FILE IPA</div><div class="audit-sub">' + esc(err.message || String(err)) + '</div>';
-    }
-  }
-
-  /* ---------------- SỰ KIỆN KÉO THẢ ---------------- */
   const drop = $('#drop');
   drop.addEventListener('click', () => $('#file').click());
   $('#file').addEventListener('change', (e) => { if (e.target.files[0]) processIpa(e.target.files[0]); });
@@ -202,21 +166,6 @@
     const f = e.dataTransfer.files && e.dataTransfer.files[0];
     if (f) processIpa(f);
   });
-
-  const crashDrop = $('#crashDrop');
-  if (crashDrop) {
-    crashDrop.addEventListener('click', () => $('#crashFile').click());
-    $('#crashFile').addEventListener('change', (e) => { if (e.target.files[0]) runCrashCheck(e.target.files[0]); });
-    ['dragenter', 'dragover'].forEach((ev) => crashDrop.addEventListener(ev, (e) => { e.preventDefault(); crashDrop.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach((ev) => crashDrop.addEventListener(ev, (e) => { e.preventDefault(); crashDrop.classList.remove('over'); }));
-    crashDrop.addEventListener('drop', (e) => {
-      const f = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) runCrashCheck(f);
-    });
-  }
-
-  const btnCheckLoaded = $('#btnCheckLoaded');
-  if (btnCheckLoaded) btnCheckLoaded.addEventListener('click', () => runCrashCheck(state.file));
 
   const adImgEl = $('#adImg');
   if (adImgEl) {
@@ -268,13 +217,11 @@
     return '<div class="stat ' + (cls || '') + '"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>';
   }
 
-  /* ---------------- LUỒNG XỬ LÝ & ĐÓNG GÓI ---------------- */
   async function processIpa(file) {
     if (state.running) return;
     state.running = true;
     state.file = file;
     state.started = Date.now();
-    if ($('#btnCheckLoaded')) $('#btnCheckLoaded').hidden = false;
 
     $('#logDetail').innerHTML = '';
     $('#logDetail2').innerHTML = '';
@@ -302,7 +249,9 @@
 
       stepActive('audit');
       progress(25, 'Kiểm tra Mach-O & entitlements...');
-      const audit = await ZP.auditCrashRisk(reader, entries);
+      const audit = typeof ZP.auditCrashRisk === 'function'
+        ? await ZP.auditCrashRisk(reader, entries)
+        : { level: 'ok', checks: [{ k: 'ok', m: 'Bỏ qua kiểm tra phụ do thiếu hàm auditCrashRisk' }] };
       audit.checks.forEach((c) => detail('  [' + c.k.toUpperCase() + '] ' + c.m, c.k === 'err' ? 'err' : c.k === 'warn' ? 'warn' : 'ok'));
 
       if (audit.level === 'err') {
@@ -313,7 +262,6 @@
       const replaced = new Map();
       let entRemoved = 0;
 
-      // Sửa quyền entitlements nếu bật
       const fixEntOn = !$('#fixEnt') || $('#fixEnt').checked;
       if (fixEntOn && typeof window.V22 !== 'undefined') {
         const entCands = entries.filter((e) => !/\/$/.test(e.name) && /^Payload\/[^/]+\.app\/[^/]*\.entitlements$/i.test(e.name));
