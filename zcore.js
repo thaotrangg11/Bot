@@ -3266,5 +3266,114 @@
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
+    /* Kiểm tra nhanh rủi ro văng khi ký lại / cài: cryptid, __RESTRICT, toàn vẹn, quyền */
+  async function auditCrashRisk(reader, entries) {
+    const checks = [];
+    let hasErr = false;
+    let hasWarn = false;
+
+    const appName = detectAppName(entries);
+    const mainBin = findMainBinary(entries, appName);
+    if (!mainBin) {
+      return {
+        level: 'err',
+        headline: 'THIẾU BINARY CHÍNH',
+        summary: 'Không tìm thấy binary chính của ứng dụng trong Payload/.',
+        checks: [{ k: 'err', m: 'Không định vị được binary chính trong Payload/*.app.' }]
+      };
+    }
+
+    const binTargets = entries.filter((e) => !e.name.endsWith('/') && /^Payload\//.test(e.name) && e.name.indexOf('/_CodeSignature/') < 0 && e.usize >= 4096);
+    let checkedMacho = 0;
+
+    for (const e of binTargets) {
+      if (checkedMacho >= 40) break;
+      let head;
+      try { head = await readPrefix(reader, e, 4096); } catch (_) { continue; }
+      if (!looksLikeMachO(head)) continue;
+      checkedMacho++;
+
+      let slices = [];
+      try { slices = parseMachoSlices(head); } catch (_) { continue; }
+      const short = e.name.split('/').pop();
+
+      for (const sl of slices) {
+        if (sl.hasCrypt && sl.cryptid !== 0) {
+          hasErr = true;
+          checks.push({ k: 'err', m: short + ' (' + sl.base + '): chưa giải mã (cryptid=' + sl.cryptid + ')' });
+        }
+        if (sl.restrict) {
+          hasWarn = true;
+          checks.push({ k: 'warn', m: short + ': có __RESTRICT — iOS có thể chặn nạp dylib ngoài' });
+        }
+        if (sl.integ) {
+          hasWarn = true;
+          checks.push({ k: 'warn', m: short + ': có section kiểm tra toàn vẹn (__intseal/__integrity)' });
+        }
+      }
+    }
+
+    if (!hasErr) {
+      checks.push({ k: 'ok', m: 'Đã kiểm tra ' + checkedMacho + ' Mach-O: không thấy binary nào bị khoá cryptid != 0' });
+    }
+
+    const entEntries = entries.filter((e) => !e.name.endsWith('/') && /^Payload\/[^/]+\.app\/[^/]*\.entitlements$/i.test(e.name));
+    if (entEntries.length && typeof globalThis.V22 !== 'undefined') {
+      const cur = await readEntry(reader, entEntries[0]);
+      const fix = globalThis.V22.entitlementFix(globalThis.V22.textOf(cur));
+      if (fix.removed.length) {
+        hasWarn = true;
+        checks.push({ k: 'warn', m: entEntries[0].name.split('/').pop() + ' có ' + fix.removed.length + ' quyền chỉ bản App Store mới có' });
+      } else {
+        checks.push({ k: 'ok', m: entEntries[0].name.split('/').pop() + ': quyền tương thích ký lại' });
+      }
+    }
+
+    const level = hasErr ? 'err' : (hasWarn ? 'warn' : 'ok');
+    const headline = hasErr ? 'PHÁT HIỆN LỖI CHẶN CHẠY' : (hasWarn ? 'CÓ CẢNH BÁO KHI KÝ LẠI' : 'CẤU TRÚC GÓI ỔN');
+    const summary = hasErr
+      ? 'Gói có binary đang mã hoá hoặc cấu trúc lỗi — ký lại vẫn không chạy được.'
+      : (hasWarn ? 'Có thể xử lý qua entitlements/tài nguyên, cần kiểm tra kỹ sau khi ký.' : 'Không phát hiện lỗi cấu trúc rõ ràng trong các binary đã soi.');
+
+    return { level, headline, summary, checks };
+  }
+
+  /* Bản chẩn đoán thống nhất cho target/plan để tránh bị ghi đè */
+  function diagnosePlan(targets, planLike) {
+    const out = { readable: 0, classes: 0, methods: 0, protected: [], serverHint: [] };
+    const t = (targets || []).find((x) => x.classes && x.classes.length) || (targets || [])[0];
+    if (!t) return out;
+    let tot = 0, good = 0;
+    for (const c of (t.classes || [])) {
+      for (const m of c.methods) {
+        tot++;
+        if (m.sel && m.sel.length >= 3 && /^[\x20-\x7e]+$/.test(m.sel) && /[A-Za-z]{2}/.test(m.sel)) good++;
+      }
+    }
+    out.classes = (t.classes || []).length;
+    out.methods = tot;
+    out.readable = tot ? Math.round((good / tot) * 100) : 0;
+    const secNames = new Set();
+    const segNames = new Set();
+    for (const tt of (targets || [])) for (const sl of (tt.slices || [])) {
+      for (const s of sl.sections) secNames.add(s.name);
+      for (const g of (sl.segments || [])) segNames.add(g.name);
+    }
+    const PROT = ['__integrity', '__intseal', '__dcb_trap', '__virt_map', '__virt_entries', '__PROTECT'];
+    out.protected = PROT.filter((n) => secNames.has(n));
+    out.extraText = Array.from(segNames).filter((n) => n !== '__TEXT' && /TEXT/i.test(n));
+    const SRV = /(request|fetch|server|remote|checkkey|activationapi|validateserver)/i;
+    for (const p of (planLike || [])) {
+      if (p && p.sel && SRV.test(p.sel)) out.serverHint.push('-' + p.cls + ' ' + p.sel);
+    }
+    const LIC = /(licen|activ|authoriz|unlock|premium|paywall|entitle|keymanager|keyview|keyui|serial|trial|vip)/i;
+    const list = (planLike || []).filter((p) => p && p.kind !== 'raw');
+    let lc = 0;
+    for (const p of list) if (p && p.cls && LIC.test(p.cls)) lc++;
+    out.licenseRatio = list.length ? Math.round((lc / list.length) * 100) : 0;
+    out.classesPatched = Array.from(new Set(list.map((p) => p.cls).filter(Boolean)));
+    return out;
+  }
+
   global.ZP = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
