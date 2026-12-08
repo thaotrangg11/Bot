@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090d16">
+<title>iOSPatch v22</title>
+<link rel="stylesheet" href="style.css?v=222">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="bt">
+      <h1>iOSPatch <span class="ver">v22</span></h1>
+      <p class="sub">patch 4 lớp · entitlements · đóng gói IPA</p>
+    </div>
+  </div>
+  <a class="credit" href="check.html">soi gói</a>
+  <a class="credit" href="https://t.me/miralji" target="_blank" rel="noopener"><b>@miralji</b></a>
+</header>
+
+<main>
+
+  <section id="screen-start">
+    <div class="card hero">
+      <div class="drop" id="drop">
+        <div class="drop-glow"></div>
+        <div class="drop-txt">
+          <b>Thả file .ipa vào đây</b>
+          <span>hoặc bấm để chọn</span>
+        </div>
+        <input type="file" id="file" accept=".ipa" hidden>
+      </div>
+      <div class="pills">
+        <span class="pill">tự dò binary</span>
+        <span class="pill">4 lớp</span>
+        <span class="pill">entitlements</span>
+        <span class="pill">CRC32</span>
+      </div>
+    </div>
+
+    <div class="card cfg">
+      <div class="cfg-head"><h2>Phạm vi</h2></div>
+      <div class="scope">
+        <div class="scope-row"><b class="ok">License / mod</b><span>vá cờ cấp phép, state, block và chặn form nhập key</span></div>
+        <div class="scope-row"><b class="ok">Unity / Swift / C++</b><span>ký hiệu, chuỗi phát hiện môi trường và stub ptrace</span></div>
+        <div class="scope-row"><b class="ok">Ký lại</b><span>ẩn kiểm tra jailbreak, debugger và toàn vẹn binary</span></div>
+        <div class="scope-row"><b class="warn">Server / số dư</b><span>dữ liệu phía máy chủ không đổi được từ file</span></div>
+      </div>
+    </div>
+
+    <div class="card cfg">
+      <div class="cfg-head">
+        <h2>Splash &amp; link</h2>
+        <label class="switch">
+          <input type="checkbox" id="adOn" checked>
+          <span class="slider"></span>
+          <span class="switch-txt">ảnh</span>
+        </label>
+      </div>
+      <label class="field">
+        <span>Ảnh splash</span>
+        <input id="adImg" type="file" accept="image/*">
+      </label>
+      <div id="adImgPreview" class="adimg-wrap"></div>
+
+      <div class="cfg-head" style="margin-top:14px">
+        <h3 style="margin:0">Dylib</h3>
+        <label class="switch">
+          <input type="checkbox" id="adLink" checked>
+          <span class="slider"></span>
+          <span class="switch-txt">nhúng</span>
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="field">
+          <span>URL</span>
+          <input id="adUrl" type="url" value="https://t.me/miralji" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Trễ</span>
+          <select id="adDelay">
+            <option value="3000">3s</option>
+            <option value="4500" selected>4.5s</option>
+            <option value="6000">6s</option>
+            <option value="8000">8s</option>
+          </select>
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="adEvery">
+        <span>Mở lại mỗi lần chạy</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="adUnlock">
+        <span>Mở khoá runtime</span>
+      </label>
+      <div class="preflight">
+        <button class="btn ghost" id="btnPreflight" type="button">Kiểm tra dylib</button>
+        <div id="preflightOut" class="pf-out"></div>
+      </div>
+    </div>
+
+    <div class="card cfg">
+      <div class="cfg-head">
+        <h2>Rebrand</h2>
+        <label class="switch">
+          <input type="checkbox" id="brandOn" checked>
+          <span class="slider"></span>
+          <span class="switch-txt">bật</span>
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="field">
+          <span>Tên app</span>
+          <input id="brandName" type="text" value="Oreo Tool - Telegram @miralji" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Tên ngắn</span>
+          <input id="brandShort" type="text" value="Oreo @miralji" spellcheck="false">
+        </label>
+      </div>
+    </div>
+
+    <details class="card adv">
+      <summary>Nâng cao</summary>
+      <div class="adv-body">
+        <label class="check">
+          <input type="checkbox" id="strongMode">
+          <span>Chế độ mạnh (cờ phụ)</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="fixEnt" checked>
+          <span>Sửa entitlements (bỏ quyền App Store)</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="blindOn">
+          <span>Vá liều (selector số)</span>
+        </label>
+      </div>
+    </details>
+  </section>
+
+  <section id="screen-run" hidden>
+    <div class="card run">
+      <div class="run-head">
+        <div class="spin"></div>
+        <div class="run-txt">
+          <h2 id="runTitle">Đang chạy…</h2>
+          <p id="runSub">khởi tạo</p>
+        </div>
+        <div class="run-pct" id="runPct">0%</div>
+      </div>
+      <div class="bar"><div class="bar-in" id="bar"></div></div>
+    </div>
+
+    <div class="prognosis" id="prognosis" hidden></div>
+
+    <div class="logs">
+      <div class="card pane">
+        <div class="pane-head"><h3>Tiến trình</h3><span class="tiny" id="stepCount">0/5</span></div>
+        <div class="steps" id="logSteps"></div>
+      </div>
+      <div class="card pane">
+        <div class="pane-head">
+          <h3>Chi tiết</h3>
+          <button class="mini" id="btnCopy">copy</button>
+        </div>
+        <pre class="detail" id="logDetail"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-done" hidden>
+    <div class="card done">
+      <div class="done-head">
+        <div class="done-ico" id="doneIco">OK</div>
+        <div>
+          <h2 id="doneTitle">Xong</h2>
+          <p id="doneSub" class="hint"></p>
+        </div>
+      </div>
+
+      <div class="verdict" id="verdict" hidden></div>
+      <div class="stats" id="stats"></div>
+      <div class="actions" id="actions"></div>
+
+      <div class="preflight">
+        <button class="btn ghost" id="btnPreflight2" type="button">Kiểm tra dylib</button>
+        <div id="preflightOut2" class="pf-out"></div>
+      </div>
+
+      <p class="note">Ký lại trước khi cài qua Sideloadly, ESign hoặc TrollStore.</p>
+      <p class="note tiny" id="doneWarn"></p>
+    </div>
+
+    <div class="card">
+      <div class="pane-head"><h3>Log</h3><button class="mini" id="btnCopy2">copy</button></div>
+      <pre class="detail tall" id="logDetail2"></pre>
+    </div>
+
+    <button class="btn ghost-wide" id="btnRestart">File khác</button>
+  </section>
+
+</main>
+
+<footer>
+  <p>iOSPatch v22 · <a href="https://t.me/miralji" target="_blank" rel="noopener">@miralji</a></p>
+</footer>
+
+<script src="v21.js?v=222"></script>
+<script src="v22.js?v=222"></script>
+<script src="zcore.js?v=222"></script>
+<script src="xref_patch.js?v=222"></script>
+<script src="url_patcher.js?v=222"></script>
+<script src="adlib.js?v=222"></script>
+<script src="app.js?v=222"></script>
+</body>
+</html>
